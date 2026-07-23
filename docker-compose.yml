@@ -1,0 +1,125 @@
+# Bundle on-prem (instância auto-hospedada — ADR 0018, #123).
+#
+# Quick-start (serviços de dados embutidos):   ./install.sh   (usa o perfil "bundled")
+# Serviços gerenciados externos:               aponte DATABASE_URL/REDIS_URL/S3_* no .env e suba
+#                                               SEM o perfil bundled: `docker compose up -d --build`
+#
+# web/worker NÃO têm depends_on nos serviços de DADOS de propósito: assim o perfil "bundled" pode
+# ser desligado (modo externo) sem o Compose arrastar os serviços embutidos como dependência.
+#
+# Migração (on-prem-upgrade #129, ADR 0020): passo DEDICADO `memorax-migrate` roda até exit 0 ANTES
+# de web/worker (que dependem dele via service_completed_successfully). O migrate saiu do boot (o
+# `start` do web é só `next start`). Assim a migração falha ANTES de tocar o app e não há corrida.
+#
+# Nome de projeto DISTINTO (não "memorax") para isolar volumes/rede e nunca colidir com outro
+# stack Compose no mesmo host (ex.: um checkout de dev cujo project name = nome do diretório).
+name: memorax-onprem
+
+services:
+  # Passo de migração dedicado: pgvector + DDL + jobs de dados (scripts/migrate.mjs). Sem depends_on
+  # de propósito (igual web/worker) — `restart: on-failure` faz esperar o Postgres (embutido OU
+  # externo) ficar acessível; ao concluir com exit 0, libera web/worker. O `memorax upgrade` roda
+  # este passo de forma controlada (backup antes, health-gate depois); aqui cobre o `up` de instalação.
+  memorax-migrate:
+    build:
+      context: ../..
+      dockerfile: apps/web/Dockerfile
+    image: ghcr.io/memoraxapp/web:${MEMORAX_VERSION:-local}
+    restart: on-failure
+    env_file: .env
+    command: ["pnpm", "--filter", "@memorax/web", "run", "migrate"]
+
+  web:
+    build:
+      context: ../..
+      dockerfile: apps/web/Dockerfile
+    image: ghcr.io/memoraxapp/web:${MEMORAX_VERSION:-local}
+    restart: unless-stopped
+    env_file: .env
+    # Migrate saiu do boot (#129): o `start` do web já é só `next start`; o passo memorax-migrate
+    # migra antes (web depende dele concluir). Sem override de command — o CMD padrão da imagem serve.
+    depends_on:
+      memorax-migrate:
+        condition: service_completed_successfully
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+
+  worker:
+    build:
+      context: ../..
+      dockerfile: apps/worker/Dockerfile
+    image: ghcr.io/memoraxapp/worker:${MEMORAX_VERSION:-local}
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      memorax-migrate:
+        condition: service_completed_successfully
+
+  # ── Serviços de dados embutidos (perfil "bundled") — sobrescrevíveis por externos ──
+  postgres:
+    image: pgvector/pgvector:pg16
+    profiles: ["bundled"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-memorax}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-memorax}
+      POSTGRES_DB: ${POSTGRES_DB:-memorax}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-memorax} -d ${POSTGRES_DB:-memorax}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    profiles: ["bundled"]
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  minio:
+    image: minio/minio:latest
+    profiles: ["bundled"]
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${AWS_SECRET_ACCESS_KEY:-minioadmin}
+    # Portas expostas p/ o browser alcançar objetos via URL pré-assinada num trial local.
+    # Em produção com domínio, prefira storage S3 externo OU fronteie o MinIO num host alcançável.
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Cria o bucket de uploads uma vez (perfil bundled).
+  minio-init:
+    image: minio/mc:latest
+    profiles: ["bundled"]
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MC_USER: ${AWS_ACCESS_KEY_ID:-minioadmin}
+      MC_PASS: ${AWS_SECRET_ACCESS_KEY:-minioadmin}
+      BUCKET: ${S3_BUCKET:-memorax-uploads}
+    entrypoint: ["/bin/sh", "-c", "mc alias set local http://minio:9000 \"$$MC_USER\" \"$$MC_PASS\" && mc mb --ignore-existing local/\"$$BUCKET\" && echo 'bucket pronto'"]
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:

@@ -1,0 +1,4 @@
+# Gerados na máquina do cliente — nunca versionar
+.env
+backups/
+diagnose-*.txt
