@@ -26,18 +26,23 @@ Este guia leva você de zero a usando: **instalar → licenciar → configurar �
 
 ## 2. Instalação
 
-Baixe o bundle e rode o instalador:
+**Mais rápido — uma linha** (baixa o bundle e instala):
 
 ```bash
-# Baixe o bundle (repositório público do on-prem)
+curl -fsSL https://memoraxapp.com.br/get-onprem.sh | EXTERNAL_URL=https://memorax.suaempresa.com.br bash
+```
+
+**Ou, passo a passo** (baixa o bundle e roda o instalador — você fica com os arquivos para operar depois):
+
+```bash
 git clone https://github.com/memoraxapp/memorax-onprem.git
 cd memorax-onprem
-
-# Instale, informando a URL externa da instância
 EXTERNAL_URL=https://memorax.suaempresa.com.br ./install.sh
 ```
 
-(Alternativa: baixe o `.tar.gz` de uma release em github.com/memoraxapp/memorax-onprem/releases e extraia.)
+(Alternativa sem git: baixe o `.tar.gz` em github.com/memoraxapp/memorax-onprem e extraia.)
+
+Fixe a versão com `MEMORAX_VERSION=v0.1.0` (env) para uma instalação reprodutível; o default é `latest`.
 
 O `install.sh`:
 1. verifica Docker/Compose/openssl/curl;
