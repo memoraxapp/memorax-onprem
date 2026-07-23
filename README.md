@@ -65,10 +65,15 @@ na organização única.
 
 - Acesse `EXTERNAL_URL` → faça login (por padrão, **link mágico** por e-mail).
 - Sem transporte de e-mail configurado (ver §4.2), o link mágico sai apenas no **log do servidor** — útil
-  para o primeiríssimo acesso:
+  para o primeiríssimo acesso. A URL fica na **linha seguinte** ao texto "Link mágico para …", então use
+  `-A1` (ou extraia direto a URL) e abra no navegador:
   ```bash
-  docker compose --profile bundled logs web | grep "Link mágico"
+  # mostra o texto + a URL (linha de baixo):
+  docker compose --profile bundled logs web | grep -A1 "Link mágico" | tail -2
+  # ou pegue só a URL:
+  docker compose --profile bundled logs web | grep -oE 'https?://[^ ]+/api/auth/magic-link/verify[^ ]*' | tail -1
   ```
+  O link é de uso único e expira em ~15 min; se precisar, peça outro na tela de login.
 - Depois de logar, você tem acesso a **Admin** (configurações da instância inteira).
 
 ---
