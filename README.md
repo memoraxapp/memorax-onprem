@@ -84,15 +84,20 @@ A instância verifica a licença **offline** (sem rede — nada é enviado à Me
 **degrada**: leitura, busca e chat seguem funcionando, mas **novas ingestões e a geração de documentação
 ficam bloqueadas**.
 
-Para ativar (ou renovar):
-1. cole o blob recebido da Memorax em `MEMORAX_LICENSE` no `.env`;
-2. reinicie:
-   ```bash
-   docker compose --profile bundled up -d --force-recreate web worker
-   ```
+Para ativar (ou renovar), escolha um caminho:
 
-O estado da licença (Ativa / Expirada / Inválida / Ausente) aparece em **Admin → cartão "Licença da
-instância"**, com a validade. Ao expirar, você recebe um aviso; renove pelo mesmo processo.
+**A. Pelo Admin (recomendado — sem reiniciar).** Em **Admin → cartão "Licença da instância"**, cole o
+blob recebido da Memorax no campo e salve. A licença passa a valer na hora no `web` e em ≤60s no
+`worker` — nenhum restart necessário.
+
+**B. Pela env.** Cole o blob em `MEMORAX_LICENSE` no `.env` e reinicie:
+```bash
+docker compose --profile bundled up -d --force-recreate web worker
+```
+
+O blob salvo pelo Admin **vence** a env (a env fica como fallback). O estado da licença
+(Ativa / Expirada / Inválida / Ausente) aparece no mesmo cartão do Admin, com a validade. Ao expirar,
+você recebe um aviso; renove pelo mesmo processo.
 
 ---
 
@@ -215,7 +220,7 @@ Gera um arquivo **local** e **redigido** (`diagnose-<data>.txt`) com status dos 
 | Login não completa / redireciona errado | `EXTERNAL_URL` não bate com o endereço real (atrás do proxy) | Ajuste `EXTERNAL_URL` para a URL que os usuários acessam e reinicie o `web`. |
 | Cookie de sessão não persiste | Servindo em **HTTP** puro | Use HTTPS atrás de um proxy TLS. |
 | Link mágico não chega | Sem `EMAIL_TRANSPORT` configurado | Configure Resend/SMTP (§5.2), ou pegue o link no log do `web`. |
-| Novas ingestões/geração bloqueadas | Licença ausente/expirada (degrade) | Cole uma `MEMORAX_LICENSE` válida e reinicie (§4). |
+| Novas ingestões/geração bloqueadas | Licença ausente/expirada (degrade) | Configure uma licença válida pelo Admin ou pela env (§4). |
 | Migração falha no Postgres externo: `vector` ausente | Sem privilégio para criar a extensão | Pré-crie no banco (como superuser): `CREATE EXTENSION vector;` |
 | Conflito de porta ao subir | Portas 3000/9000/9001 em uso | Defina `WEB_PORT`/`MINIO_PORT`/`MINIO_CONSOLE_PORT` no `.env`. |
 | Upgrade abortou e reverteu | Health-check não passou | Veja `docker compose logs web`; corrija e rode o `upgrade.sh` de novo. |
