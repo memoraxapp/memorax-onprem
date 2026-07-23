@@ -21,18 +21,12 @@ services:
   # externo) ficar acessível; ao concluir com exit 0, libera web/worker. O `memorax upgrade` roda
   # este passo de forma controlada (backup antes, health-gate depois); aqui cobre o `up` de instalação.
   memorax-migrate:
-    build:
-      context: ../..
-      dockerfile: apps/web/Dockerfile
     image: ghcr.io/memoraxapp/web:${MEMORAX_VERSION:-local}
     restart: on-failure
     env_file: .env
     command: ["pnpm", "--filter", "@memorax/web", "run", "migrate"]
 
   web:
-    build:
-      context: ../..
-      dockerfile: apps/web/Dockerfile
     image: ghcr.io/memoraxapp/web:${MEMORAX_VERSION:-local}
     restart: unless-stopped
     env_file: .env
@@ -45,9 +39,6 @@ services:
       - "${WEB_PORT:-3000}:3000"
 
   worker:
-    build:
-      context: ../..
-      dockerfile: apps/worker/Dockerfile
     image: ghcr.io/memoraxapp/worker:${MEMORAX_VERSION:-local}
     restart: unless-stopped
     env_file: .env
