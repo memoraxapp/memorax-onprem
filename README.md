@@ -144,6 +144,10 @@ AUTH_PASSWORD_ENABLED=false       # e-mail + senha local
 
 Ligue os que fizer sentido (pelo menos um). Trocar exige reiniciar o `web`.
 
+Com a senha local ligada, a tela de login mostra **"Esqueci minha senha"**: o usuário recebe um link
+por e-mail e escolhe a nova senha. Depende do transporte de e-mail da seção 5.2 estar configurado —
+sem transporte, o link não sai e a única recuperação é o operador trocar a senha pelo banco.
+
 ### 5.4 Postgres / Redis / S3 gerenciados (externos)
 
 Para usar serviços gerenciados em vez dos embutidos:
